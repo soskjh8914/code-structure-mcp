@@ -75,7 +75,7 @@ def get_provider (line 303)
 **설치** ([uv](https://docs.astral.sh/uv/) 필요):
 
 ```bash
-git clone <이 저장소 URL>
+git clone https://github.com/soskjh5382/code-structure-mcp.git
 cd code-structure-mcp
 uv sync
 ```
