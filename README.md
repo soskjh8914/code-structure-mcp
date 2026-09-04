@@ -70,7 +70,51 @@ def get_provider (line 303)
 
 순환 호출(A가 B를 부르고 B가 다시 A를 부르는 경우)이 있어도 이미 확인한 함수는 다시 안 보기 때문에 무한루프에 안 빠집니다.
 
-## 4. 어떻게 설치하고 써
+## 4. 실제 사용 예시
+
+Claude Code에 이 MCP 서버를 등록해두고 실제로 물어본 것들입니다.
+
+![Claude Code에서 code-structure MCP 도구를 사용하는 모습](docs/screenshot-usage.png)
+
+> *(위 자리에 실제 사용 스크린샷을 `docs/screenshot-usage.png`로 추가하면 여기에 표시됩니다.)*
+
+### 예시 1 — "이 함수 고치면 뭐가 깨져?" (`impact_of_change`)
+
+> **나:** code-structure의 impact_of_change로 `_resolve_within_base`를 고치면 뭐가 영향받는지 보여줘
+>
+> **Claude:**
+> ```
+> '_resolve_within_base' 를 고치면 영향받는 함수:
+> [1단계 - 직접 호출] explain_structure, list_files, read_file
+> 총 3개 함수 영향
+> ```
+> 이 함수를 직접 호출하는 `read_file`, `list_files`, `explain_structure` 3개 함수가 영향받고, 그 이상 간접적으로 이어지는 호출자는 없습니다.
+
+### 예시 2 — 다른 프로젝트의 핵심 파일 구조 분석 (`explain_structure` + `find_callers`)
+
+`CODE_STRUCTURE_BASE_DIR`로 다른 프로젝트(`code-agent`)를 가리키게 등록해두고 물어본 예시입니다.
+
+> **나:** code-agent에서 제일 핵심 파일 하나 골라서, explain_structure로 구조 보고 그 안 함수들이 서로 어떻게 호출하는지 find_callers로도 분석해줘
+>
+> **Claude:** `providers.py`가 핵심 파일로 보입니다 — Gemini/Claude/OpenAI 세 LLM provider 구현체를 갈아끼우는 층이고, `config`/`tools`를 가져다 쓰며 `llm.py`가 이 파일에 의존합니다.
+> ```
+> class AgentError
+> class LLMProvider
+>   - ask (line 31)
+> class GeminiProvider
+>   - __init__ (line 49)
+>   - ask (line 53)
+> class ClaudeProvider
+>   - __init__ (line 103)
+>   - ask (line 144)
+> class OpenAIProvider
+>   - __init__ (line 201)
+>   - ask (line 249)
+> def get_provider (line 303)
+> ```
+> `find_callers`로 확인해보니 `GeminiProvider`/`ClaudeProvider`/`OpenAIProvider` 세 클래스 모두 `get_provider()` 함수 안에서만 생성되고 있었습니다 — 설정(`config.LLM_PROVIDER`)에 따라 그중 하나를 골라 인스턴스화하는 팩토리 패턴인 걸 코드를 직접 훑지 않고도 바로 알 수 있었습니다.
+
+## 5. 어떻게 설치하고 써
 
 **설치** ([uv](https://docs.astral.sh/uv/) 필요):
 
@@ -102,7 +146,7 @@ claude mcp add code-structure-agent -e CODE_STRUCTURE_BASE_DIR="C:\분석하고�
 uv run mcp dev src/code_structure_mcp/server.py
 ```
 
-## 5. 안전장치
+## 6. 안전장치
 
 `read_file`, `list_files`, `explain_structure`, `find_callers`, `impact_of_change` 전부 **기준 폴더(`BASE_DIR`) 밖에는 절대 접근하지 않습니다.** 기준 폴더는 기본값이 이 프로젝트 루트고, `CODE_STRUCTURE_BASE_DIR` 환경변수로 다른 폴더를 가리키게 바꿀 수 있는데, 어느 쪽이든 그 폴더 밖으로 나가는 경로(`../../etc/passwd` 같은 것 포함)는 다 막힙니다.
 
@@ -112,7 +156,7 @@ uv run mcp dev src/code_structure_mcp/server.py
 읽을 수 없음: 기준 폴더(C:\aiworkspace\code-structure-mcp) 밖의 경로는 접근할 수 없습니다: C:\aiworkspace\outside.txt
 ```
 
-## 6. 어떻게 만들었나
+## 7. 어떻게 만들었나
 
 한 번에 다 만든 게 아니라 도구를 하나씩 추가하면서 매번 실제 MCP 클라이언트로 붙여서 동작을 확인하며 쌓았습니다:
 
