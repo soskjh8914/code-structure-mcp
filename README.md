@@ -1,19 +1,19 @@
-# code-structure-mcp
+# Code Structure MCP — Python 코드 구조 분석
 
 파이썬 코드를 "글자"가 아니라 "구조"로 이해해서, Claude 같은 AI가 코드를 더 똑똑하게 분석할 수 있게 도와주는 작은 [MCP](#mcp가-뭔데) 서버입니다.
 
 ---
 
-## 1. 이게 뭐야
+## 1. 프로젝트 개요
 
 한마디로: **AI 에이전트한테 "이 함수 고치면 뭐가 깨져?"를 물어볼 수 있게 해주는 도구 모음**입니다.
 
-Claude 같은 AI 코딩 어시스턴트한테 파이썬 프로젝트를 붙여주면, 파일을 열어서 어떤 클래스·함수·메서드가 있는지 보여주고, 어떤 함수를 누가 호출하는지 찾아주고, 그 함수를 고쳤을 때 연쇄적으로 영향받는 함수들을 단계별로 추적해줍니다. 코드를 진짜 문법 구조로 파싱해서 보기 때문에, 단순 텍스트 검색보다 훨씬 정확합니다.
+Claude 같은 AI 코딩 어시스턴트한테 파이썬 프로젝트를 붙여주면, 파일을 열어서 어떤 클래스·함수·메서드가 있는지 보여주고, 어떤 함수를 누가 호출하는지 찾아주고, 그 함수를 고쳤을 때 연쇄적으로 영향받는 함수들을 단계별로 추적해줍니다. 코드를 진짜 문법 구조로 파싱해서 보기 때문에, 단순 텍스트 검색과 달리 실제 호출 문법을 구분할 수 있습니다. 동적 호출이나 속성 접근 호출 등에는 분석 한계가 있습니다.
 
 > **MCP가 뭔데?**
 > Model Context Protocol의 줄임말로, AI 모델이 외부 도구·데이터에 연결할 수 있게 해주는 공통 규격이에요. "AI용 USB-C 포트"라고 생각하면 편합니다 — 이 규격만 맞추면 어떤 AI든 이 서버가 제공하는 도구들을 가져다 쓸 수 있어요.
 
-## 2. 왜 만들었어
+## 2. 개발 목적
 
 AI한테 "이 함수 쓰는 데 다 어디야?"라고 물어보면, 보통 `grep`으로 함수 이름을 텍스트 검색합니다. 근데 이게 은근히 부정확해요:
 
@@ -29,7 +29,7 @@ AI한테 "이 함수 쓰는 데 다 어디야?"라고 물어보면, 보통 `grep
 > **AST가 뭔데?**
 > Abstract Syntax Tree(추상 구문 트리)의 줄임말. 코드를 "몇 번째 줄에 무슨 글자"가 아니라 "이 클래스 안에 이 메서드, 그 안에 이 호출"처럼 나무(tree) 모양으로 표현한 것. tree-sitter가 코드를 파싱하면 바로 이 AST가 나옵니다.
 
-## 3. 무슨 도구가 있어
+## 3. 주요 분석 도구
 
 | 도구 | 하는 일 |
 |---|---|
@@ -74,9 +74,9 @@ def get_provider (line 303)
 
 Claude Code에 이 MCP 서버를 등록해두고 실제로 물어본 것들입니다.
 
-![Claude Code에서 code-structure MCP 도구를 사용하는 모습](docs/screenshot-usage.png)
+로컬 Claude Code 또는 MCP Inspector에서 분석 도구를 호출할 수 있습니다.
 
-> *(위 자리에 실제 사용 스크린샷을 `docs/screenshot-usage.png`로 추가하면 여기에 표시됩니다.)*
+> 사용 예시 이미지는 검증된 캡처를 확보한 뒤 추가할 예정입니다.
 
 ### 예시 1 — "이 함수 고치면 뭐가 깨져?" (`impact_of_change`)
 
@@ -114,12 +114,12 @@ Claude Code에 이 MCP 서버를 등록해두고 실제로 물어본 것들입�
 > ```
 > `find_callers`로 확인해보니 `GeminiProvider`/`ClaudeProvider`/`OpenAIProvider` 세 클래스 모두 `get_provider()` 함수 안에서만 생성되고 있었습니다 — 설정(`config.LLM_PROVIDER`)에 따라 그중 하나를 골라 인스턴스화하는 팩토리 패턴인 걸 코드를 직접 훑지 않고도 바로 알 수 있었습니다.
 
-## 5. 어떻게 설치하고 써
+## 5. 설치 및 연동
 
 **설치** ([uv](https://docs.astral.sh/uv/) 필요):
 
 ```bash
-git clone https://github.com/soskjh5382/code-structure-mcp.git
+git clone https://github.com/soskjh8914/code-structure-mcp.git
 cd code-structure-mcp
 uv sync
 ```
@@ -148,7 +148,7 @@ uv run mcp dev src/code_structure_mcp/server.py
 
 ## 6. 안전장치
 
-`read_file`, `list_files`, `explain_structure`, `find_callers`, `impact_of_change` 전부 **기준 폴더(`BASE_DIR`) 밖에는 절대 접근하지 않습니다.** 기준 폴더는 기본값이 이 프로젝트 루트고, `CODE_STRUCTURE_BASE_DIR` 환경변수로 다른 폴더를 가리키게 바꿀 수 있는데, 어느 쪽이든 그 폴더 밖으로 나가는 경로(`../../etc/passwd` 같은 것 포함)는 다 막힙니다.
+`read_file`, `list_files`, `explain_structure`, `find_callers`, `impact_of_change` 전부 **기준 폴더(`BASE_DIR`) 밖 경로를 거부하도록 경로 검증을 수행합니다.** 기준 폴더는 기본값이 이 프로젝트 루트고, `CODE_STRUCTURE_BASE_DIR` 환경변수로 다른 폴더를 가리키게 바꿀 수 있는데, 어느 쪽이든 그 폴더 밖으로 나가는 경로(`../../etc/passwd` 같은 것 포함)는 다 막힙니다.
 
 밖으로 나가려는 요청은 에러를 던지지 않고 이런 친절한 메시지로 돌아옵니다:
 
@@ -156,7 +156,7 @@ uv run mcp dev src/code_structure_mcp/server.py
 읽을 수 없음: 기준 폴더(C:\aiworkspace\code-structure-mcp) 밖의 경로는 접근할 수 없습니다: C:\aiworkspace\outside.txt
 ```
 
-## 7. 어떻게 만들었나
+## 7. 구현 과정 및 기술 스택
 
 한 번에 다 만든 게 아니라 도구를 하나씩 추가하면서 매번 실제 MCP 클라이언트로 붙여서 동작을 확인하며 쌓았습니다:
 
